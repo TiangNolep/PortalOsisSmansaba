@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Portal OSIS SMAN 1 Balige - Ruang Diskusi</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- NAVBAR -->
+<div class="navbar">
+  <div class="nav-left">
+    <button id="menuToggle" class="menu-btn">☰</button>
+
+<div class="logo">
+  <div class="logo-title">
+    <img src="images/osis.png" alt="Logo OSIS" class="logo-img">
+    <span>Portal OSIS SMAN 1 Balige</span>
+  </div>
+  <div class="logo-subtitle">
+    Sistem Informasi dan Komunikasi Siswa
+  </div>
+</div>
+  </div>
+
+  <div class="nav-right">
+    <button id="themeToggle">Ganti Tema</button>
+  </div>
+</div>
+
+<!-- APP LAYOUT -->
+<div class="app-layout">
+
+  <!-- SIDEBAR -->
+<div class="sidebar" id="sidebar">
+  <a href="index.html" class="sidebar-item">🏠 Beranda</a>
+<a href="#" class="sidebar-item">📰 Berita</a>
+<a href="chat.html" class="sidebar-item active">💬 Ruang Diskusi</a>
+  <a href="#" class="sidebar-item">📝 Unggahan</a>
+  <a href="tentang.html" class="sidebar-item">ℹ Tentang</a>
+</div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content">
+
+    <h1 class="page-title">Ruang Diskusi Publik OSIS SMANSABA</h1>
+
+    <!-- Nickname Section -->
+    <div id="nicknameSection">
+      <input id="nickname" placeholder="Masukkan nama kamu..." />
+      <button id="joinBtn">Gabung</button>
+    </div>
+
+    <!-- Chat Container -->
+    <div id="chatContainer" style="display:none;">
+      <ul id="messages"></ul>
+
+      <div id="chatSection">
+        <div style="flex:1; display:flex; flex-direction:column;">
+          <textarea id="input" placeholder="Tulis pesan..." maxlength="500"></textarea>
+          <div id="charCounter" style="text-align:right; font-size:12px;">
+            0 / 500
+          </div>
+        </div>
+        <button id="sendBtn">Kirim</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+  // ======================
+  // NAVBAR LOGIC
+  // ======================
+
+  const toggleBtn = document.getElementById("themeToggle");
+  const menuToggle = document.getElementById("menuToggle");
+  const sidebar = document.getElementById("sidebar");
+
+  if (localStorage.getItem("theme") === "dark") {
+    document.body.classList.add("dark-mode");
+  }
+
+  toggleBtn.addEventListener("click", () => {
+    document.body.classList.toggle("dark-mode");
+    localStorage.setItem(
+      "theme",
+      document.body.classList.contains("dark-mode") ? "dark" : "light"
+    );
+  });
+
+  menuToggle.addEventListener("click", () => {
+    sidebar.classList.toggle("collapsed");
+  });
+
+  // ======================
+  // CHAT LOGIC
+  // ======================
+
+  let nickname = "";
+  let nicknameColor = "#5865F2";
+  const userColors = ["#5865F2","#F04747","#43B581","#FAA61A","#9B59B6","#1ABC9C","#E91E63"];
+  const socket = io();
+
+  const messages = document.getElementById("messages");
+  const input = document.getElementById("input");
+  const nicknameInput = document.getElementById("nickname");
+  const charCounter = document.getElementById("charCounter");
+  const joinBtn = document.getElementById("joinBtn");
+  const sendBtn = document.getElementById("sendBtn");
+
+  nicknameInput.focus();
+
+  input.addEventListener("input", function() {
+    const length = input.value.length;
+    charCounter.textContent = `${length} / 500`;
+    charCounter.style.color = length > 450 ? "#F04747" : "#949ba4";
+  });
+
+  nicknameInput.addEventListener("keydown", function(event) {
+    if (event.key === "Enter") setNickname();
+  });
+
+  joinBtn.addEventListener("click", setNickname);
+
+  input.addEventListener("keydown", function(event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+
+  sendBtn.addEventListener("click", sendMessage);
+
+  function setNickname() {
+    const value = nicknameInput.value.trim();
+    if (!value) return;
+
+    nickname = value;
+    nicknameColor = userColors[Math.floor(Math.random() * userColors.length)];
+
+    document.getElementById("nicknameSection").style.display = "none";
+    document.getElementById("chatContainer").style.display = "flex";
+
+    socket.emit("user joined", nickname);
+    input.focus();
+  }
+
+  function sendMessage() {
+    const text = input.value.trim();
+    if (!text) return;
+
+    if (text.length > 500) {
+      alert("Pesan tidak boleh lebih dari 500 karakter.");
+      return;
+    }
+
+    socket.emit("chat message", {
+      name: nickname,
+      text: text,
+      color: nicknameColor
+    });
+
+    input.value = "";
+    charCounter.textContent = "0 / 500";
+  }
+
+  function displayMessage(msg) {
+    const li = document.createElement("li");
+
+    const date = msg.time ? new Date(msg.time) : new Date();
+    const time = date.getHours().toString().padStart(2, "0") + ":" +
+                 date.getMinutes().toString().padStart(2, "0");
+
+    const header = document.createElement("div");
+    header.className = "message-header";
+
+    const username = document.createElement("span");
+    username.className = "username";
+    username.style.color = msg.color || "#5865F2";
+    username.textContent = msg.name;
+
+    const timestamp = document.createElement("span");
+    timestamp.className = "timestamp";
+    timestamp.textContent = time;
+
+    header.appendChild(username);
+    header.appendChild(timestamp);
+
+    const messageText = document.createElement("div");
+    messageText.className = "message-text";
+
+    const lines = msg.text.split("\n");
+    lines.forEach((line, index) => {
+      messageText.appendChild(document.createTextNode(line));
+      if (index < lines.length - 1) {
+        messageText.appendChild(document.createElement("br"));
+      }
+    });
+
+    li.appendChild(header);
+    li.appendChild(messageText);
+    messages.appendChild(li);
+
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  socket.on("chat history", function(history) {
+    history.forEach(msg => displayMessage(msg));
+  });
+
+  socket.on("chat message", function(msg) {
+    displayMessage(msg);
+  });
+
+});
+</script>
+
+</body>
+</html>
