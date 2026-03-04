@@ -43,6 +43,9 @@ io.on("connection", (socket) => {
 
 // Start server
 const PORT = process.env.PORT || 3000;
+app.get("/", (req, res) => {
+  res.status(200).send("Server is running");
+});
 http.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
